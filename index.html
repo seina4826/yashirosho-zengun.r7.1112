@@ -1,0 +1,2179 @@
+<!doctype html>
+<html lang="ja">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>屋代カルタ探検</title>
+  <script src="/_sdk/data_sdk.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    body {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif;
+      background: #f0f8ff;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    html {
+      height: 100%;
+    }
+
+    .container {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      max-width: 100%;
+    }
+
+    .header {
+      background: #ff6b6b;
+      color: white;
+      padding: 16px;
+      text-align: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: 24px;
+      font-weight: bold;
+    }
+
+    .header p {
+      margin: 8px 0 0 0;
+      font-size: 14px;
+      opacity: 0.95;
+    }
+
+    .main-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: auto;
+    }
+
+    .map-stats-container {
+      display: flex;
+      flex-direction: column;
+      height: 50vh;
+      min-height: 350px;
+      flex-shrink: 0;
+    }
+
+    #map {
+      flex: 1;
+      width: 100%;
+      position: relative;
+    }
+
+    .stats-bar {
+      background: white;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-around;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      border-bottom: 1px solid #eee;
+    }
+
+    .stat-item {
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 24px;
+      font-weight: bold;
+      color: #ff6b6b;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: #666;
+      margin-top: 4px;
+    }
+
+    .karuta-popup {
+      text-align: center;
+      padding: 8px;
+    }
+
+    .karuta-card {
+      background: #fff9e6;
+      border: 3px solid #ff6b6b;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    .karuta-text {
+      font-size: 18px;
+      font-weight: bold;
+      color: #333;
+      margin-bottom: 8px;
+    }
+
+    .karuta-reading {
+      font-size: 14px;
+      color: #666;
+    }
+
+    .collect-btn {
+      background: #4ecdc4;
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 24px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .collect-btn:hover {
+      background: #45b8b0;
+      transform: scale(1.05);
+    }
+
+    .collect-btn:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+      transform: scale(1);
+    }
+
+    .loading {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: white;
+      padding: 24px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+      text-align: center;
+      z-index: 1000;
+    }
+
+    .spinner {
+      border: 4px solid #f3f3f3;
+      border-top: 4px solid #ff6b6b;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 12px;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 100px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #333;
+      color: white;
+      padding: 12px 24px;
+      border-radius: 24px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      z-index: 2000;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+
+    .user-marker {
+      background: #4ecdc4;
+      border: 3px solid white;
+      border-radius: 50%;
+      width: 20px;
+      height: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
+
+    .karuta-list {
+      background: white;
+      flex: 1;
+      min-height: 400px;
+    }
+
+    .badges-section {
+      background: white;
+      border-top: 2px solid #eee;
+      padding: 16px;
+      margin-top: 16px;
+    }
+
+    .badges-header {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+
+    .badges-title {
+      font-size: 18px;
+      font-weight: bold;
+      color: #333;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .badges-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 12px;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    .badge-item {
+      background: #f8f9fa;
+      border: 2px solid #e9ecef;
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+      transition: all 0.3s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .badge-item.earned {
+      background: linear-gradient(135deg, #ffd700, #ffed4e);
+      border-color: #ffc107;
+      box-shadow: 0 4px 12px rgba(255, 193, 7, 0.3);
+      animation: badgeGlow 2s ease-in-out infinite alternate;
+    }
+
+    @keyframes badgeGlow {
+      0% { box-shadow: 0 4px 12px rgba(255, 193, 7, 0.3); }
+      100% { box-shadow: 0 6px 20px rgba(255, 193, 7, 0.5); }
+    }
+
+    .badge-item.just-earned {
+      animation: badgeEarned 1s ease-out;
+    }
+
+    @keyframes badgeEarned {
+      0% { transform: scale(1) rotate(0deg); }
+      25% { transform: scale(1.2) rotate(5deg); }
+      50% { transform: scale(1.1) rotate(-3deg); }
+      75% { transform: scale(1.15) rotate(2deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+
+    .badge-icon {
+      font-size: 32px;
+      margin-bottom: 8px;
+      display: block;
+      filter: grayscale(100%);
+      opacity: 0.5;
+      transition: all 0.3s;
+    }
+
+    .badge-item.earned .badge-icon {
+      filter: grayscale(0%);
+      opacity: 1;
+    }
+
+    .badge-name {
+      font-size: 12px;
+      font-weight: bold;
+      color: #666;
+      margin-bottom: 4px;
+      line-height: 1.2;
+    }
+
+    .badge-item.earned .badge-name {
+      color: #333;
+    }
+
+    .badge-description {
+      font-size: 10px;
+      color: #999;
+      line-height: 1.3;
+    }
+
+    .badge-item.earned .badge-description {
+      color: #555;
+    }
+
+    .badge-progress {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      height: 3px;
+      background: #4ecdc4;
+      transition: width 0.3s ease;
+      border-radius: 0 0 10px 10px;
+    }
+
+    .badge-item:not(.earned) .badge-progress {
+      opacity: 0.7;
+    }
+
+    .badge-new-indicator {
+      position: absolute;
+      top: -2px;
+      right: -2px;
+      background: #ff4757;
+      color: white;
+      font-size: 8px;
+      font-weight: bold;
+      padding: 2px 6px;
+      border-radius: 10px;
+      animation: pulse 1s infinite;
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.1); }
+      100% { transform: scale(1); }
+    }
+
+    .karuta-list-header {
+      padding: 16px;
+      background: #f8f9fa;
+      border-bottom: 1px solid #eee;
+      text-align: center;
+    }
+
+    .karuta-list-header h3 {
+      margin: 0;
+      color: #333;
+      font-size: 18px;
+    }
+
+    .karuta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 12px;
+      padding: 16px;
+    }
+
+    .karuta-item {
+      background: #fff9e6;
+      border: 2px solid #ff6b6b;
+      border-radius: 8px;
+      padding: 12px;
+      transition: all 0.3s;
+      cursor: pointer;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .karuta-item:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+
+    .karuta-item.collected {
+      background: #f0f0f0;
+      border-color: #ccc;
+      opacity: 0.7;
+    }
+
+    .karuta-item.collected::after {
+      content: '✓';
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      color: #4ecdc4;
+      font-size: 20px;
+      font-weight: bold;
+    }
+
+    .karuta-item {
+      position: relative;
+    }
+
+    .karuta-item-content {
+      flex: 1;
+    }
+
+    .karuta-hiragana {
+      font-size: 24px;
+      font-weight: bold;
+      color: #ff6b6b;
+      margin-bottom: 8px;
+    }
+
+    .karuta-text {
+      font-size: 16px;
+      font-weight: bold;
+      color: #333;
+      margin-bottom: 4px;
+    }
+
+    .karuta-reading {
+      font-size: 14px;
+      color: #666;
+      line-height: 1.4;
+      margin-bottom: 4px;
+    }
+
+    .karuta-subtitle {
+      font-size: 12px;
+      color: #999;
+      font-style: italic;
+    }
+
+    .karuta-item-image-container {
+      position: relative;
+      width: 120px;
+      height: 80px;
+      flex-shrink: 0;
+    }
+
+    .karuta-item-image {
+      width: 120px;
+      height: 80px;
+      border-radius: 6px;
+      object-fit: cover;
+      border: 1px solid #ddd;
+      flex-shrink: 0;
+    }
+
+    .karuta-item-image-placeholder {
+      width: 120px;
+      height: 80px;
+      border-radius: 6px;
+      background: #f0f0f0;
+      border: 1px solid #ddd;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #999;
+      font-size: 24px;
+      flex-shrink: 0;
+    }
+
+    .distance-info {
+      position: absolute;
+      bottom: 4px;
+      right: 4px;
+      background: rgba(0, 0, 0, 0.8);
+      color: white;
+      padding: 2px 6px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: bold;
+      white-space: nowrap;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    }
+
+    .mode-toggle {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: rgba(255, 255, 255, 0.9);
+      border: 2px solid #ff6b6b;
+      border-radius: 24px;
+      padding: 8px 16px;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      z-index: 1000;
+      transition: all 0.3s;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+
+    .mode-toggle:hover {
+      background: #ff6b6b;
+      color: white;
+    }
+
+    .mode-toggle.demo {
+      background: #ffd700;
+      border-color: #ffa500;
+      color: #333;
+    }
+
+    .mode-toggle.demo:hover {
+      background: #ffa500;
+      color: white;
+    }
+
+    .mode-indicator {
+      position: fixed;
+      top: 70px;
+      right: 20px;
+      background: rgba(255, 107, 107, 0.9);
+      color: white;
+      padding: 8px 12px;
+      border-radius: 16px;
+      font-size: 12px;
+      font-weight: bold;
+      z-index: 1000;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+
+    .mode-indicator.demo {
+      background: rgba(255, 165, 0, 0.9);
+    }
+
+    .karuta-detail-modal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.8);
+      z-index: 3000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      box-sizing: border-box;
+    }
+
+    .karuta-detail-modal.show {
+      display: flex;
+    }
+
+    .karuta-detail-content {
+      background: white;
+      border-radius: 16px;
+      max-width: 800px;
+      width: 100%;
+      max-height: 90%;
+      overflow-y: auto;
+      position: relative;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    }
+
+    .karuta-detail-header {
+      background: #ff6b6b;
+      color: white;
+      padding: 20px;
+      border-radius: 16px 16px 0 0;
+      text-align: center;
+      position: relative;
+    }
+
+    .karuta-detail-close {
+      position: absolute;
+      top: 15px;
+      right: 20px;
+      background: none;
+      border: none;
+      color: white;
+      font-size: 28px;
+      cursor: pointer;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.3s;
+    }
+
+    .karuta-detail-close:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .karuta-detail-hiragana {
+      font-size: 48px;
+      font-weight: bold;
+      margin-bottom: 8px;
+    }
+
+    .karuta-detail-title {
+      font-size: 24px;
+      font-weight: bold;
+      margin-bottom: 8px;
+    }
+
+    .karuta-detail-reading {
+      font-size: 16px;
+      opacity: 0.9;
+      line-height: 1.4;
+    }
+
+    .karuta-detail-body {
+      padding: 24px;
+    }
+
+    .karuta-detail-section {
+      margin-bottom: 32px;
+    }
+
+    .karuta-detail-section:last-child {
+      margin-bottom: 0;
+    }
+
+    .karuta-detail-section-title {
+      font-size: 20px;
+      font-weight: bold;
+      color: #ff6b6b;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .karuta-detail-section-icon {
+      font-size: 24px;
+    }
+
+    .karuta-detail-image-container {
+      background: #f8f9fa;
+      border: 2px dashed #ddd;
+      border-radius: 12px;
+      padding: 40px;
+      text-align: center;
+      color: #666;
+      margin-bottom: 16px;
+      aspect-ratio: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 300px;
+    }
+
+    .karuta-detail-image-placeholder {
+      font-size: 48px;
+      margin-bottom: 12px;
+      opacity: 0.5;
+    }
+
+    .karuta-detail-image-text {
+      font-size: 16px;
+      font-weight: 500;
+    }
+
+    .karuta-detail-image {
+      width: 100%;
+      height: 300px;
+      object-fit: cover;
+      border-radius: 8px;
+    }
+
+    .karuta-detail-image-container.has-image {
+      padding: 0;
+      background: transparent;
+      border: none;
+    }
+
+    .karuta-detail-hint {
+      background: #fff9e6;
+      border: 2px solid #ffd700;
+      border-radius: 12px;
+      padding: 20px;
+      font-size: 16px;
+      line-height: 1.6;
+      color: #333;
+    }
+
+    .karuta-detail-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+
+    .karuta-detail-cards-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .karuta-detail-card-container {
+      background: #f8f9fa;
+      border: 3px solid #ddd;
+      border-radius: 8px;
+      padding: 20px;
+      text-align: center;
+      color: #666;
+      aspect-ratio: 3/4;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 320px;
+      box-shadow: inset 0 2px 8px rgba(0,0,0,0.1);
+      position: relative;
+    }
+
+    .karuta-detail-card-container::before {
+      content: '';
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      right: 8px;
+      bottom: 8px;
+      border: 1px solid #e0e0e0;
+      border-radius: 4px;
+      pointer-events: none;
+    }
+
+    .karuta-detail-status {
+      background: #f0f0f0;
+      padding: 16px;
+      border-radius: 12px;
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .karuta-detail-status.collected {
+      background: #e8f5e8;
+      color: #2d5a2d;
+      border: 2px solid #4ecdc4;
+    }
+
+    .karuta-detail-status.not-collected {
+      background: #fff3e0;
+      color: #8b4513;
+      border: 2px solid #ff9800;
+    }
+
+    .karuta-detail-collect-btn {
+      background: #4ecdc4;
+      color: white;
+      border: none;
+      padding: 16px 32px;
+      border-radius: 24px;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.3s;
+      width: 100%;
+      margin-top: 16px;
+    }
+
+    .karuta-detail-collect-btn:hover {
+      background: #45b8b0;
+      transform: translateY(-2px);
+    }
+
+    .karuta-detail-collect-btn:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .quiz-section {
+      background: #f0f8ff;
+      border: 2px solid #4ecdc4;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+
+    .quiz-header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    .quiz-title {
+      font-size: 20px;
+      font-weight: bold;
+      color: #4ecdc4;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .quiz-description {
+      font-size: 14px;
+      color: #666;
+      line-height: 1.4;
+    }
+
+    .quiz-question {
+      background: white;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    .quiz-question-text {
+      font-size: 16px;
+      font-weight: bold;
+      color: #333;
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+
+    .quiz-options {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .quiz-option {
+      background: #f8f9fa;
+      border: 2px solid #e9ecef;
+      border-radius: 8px;
+      padding: 12px 16px;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+
+    .quiz-option:hover {
+      background: #e9ecef;
+      border-color: #4ecdc4;
+    }
+
+    .quiz-option.selected {
+      background: #e8f5e8;
+      border-color: #4ecdc4;
+      color: #2d5a2d;
+    }
+
+    .quiz-option.correct {
+      background: #d4edda;
+      border-color: #28a745;
+      color: #155724;
+    }
+
+    .quiz-option.incorrect {
+      background: #f8d7da;
+      border-color: #dc3545;
+      color: #721c24;
+    }
+
+    .quiz-submit-btn {
+      background: #4ecdc4;
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 24px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.3s;
+      width: 100%;
+      margin-top: 12px;
+    }
+
+    .quiz-submit-btn:hover {
+      background: #45b8b0;
+    }
+
+    .quiz-submit-btn:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+
+    .quiz-result {
+      background: white;
+      border-radius: 8px;
+      padding: 16px;
+      margin-top: 16px;
+      text-align: center;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    .quiz-result.correct {
+      background: #d4edda;
+      border: 2px solid #28a745;
+      color: #155724;
+    }
+
+    .quiz-result.incorrect {
+      background: #f8d7da;
+      border: 2px solid #dc3545;
+      color: #721c24;
+    }
+
+    .quiz-result-icon {
+      font-size: 32px;
+      margin-bottom: 8px;
+    }
+
+    .quiz-result-text {
+      font-size: 16px;
+      font-weight: bold;
+      margin-bottom: 8px;
+    }
+
+    .quiz-result-explanation {
+      font-size: 14px;
+      line-height: 1.4;
+      opacity: 0.9;
+    }
+
+    .quiz-locked {
+      background: #f8f9fa;
+      border: 2px dashed #dee2e6;
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+      color: #6c757d;
+      margin-bottom: 24px;
+    }
+
+    .quiz-locked-icon {
+      font-size: 32px;
+      margin-bottom: 12px;
+      opacity: 0.5;
+    }
+
+    .quiz-locked-text {
+      font-size: 16px;
+      font-weight: bold;
+      margin-bottom: 8px;
+    }
+
+    .quiz-locked-description {
+      font-size: 14px;
+      line-height: 1.4;
+    }
+
+    @media (max-width: 768px) {
+      .karuta-detail-modal {
+        padding: 10px;
+      }
+
+      .karuta-detail-content {
+        max-height: 95%;
+      }
+
+      .karuta-detail-header {
+        padding: 16px;
+      }
+
+      .karuta-detail-hiragana {
+        font-size: 36px;
+      }
+
+      .karuta-detail-title {
+        font-size: 20px;
+      }
+
+      .karuta-detail-body {
+        padding: 16px;
+      }
+
+      .karuta-detail-grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 4px;
+      }
+
+      .karuta-detail-card-container {
+        height: 280px;
+        padding: 16px;
+      }
+
+      .karuta-detail-section-title {
+        font-size: 16px;
+        margin-bottom: 8px;
+      }
+
+      .karuta-detail-section {
+        margin-bottom: 20px;
+      }
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="https://cdn.tailwindcss.com" type="text/javascript"></script>
+ </head>
+ <body>
+  <div class="container">
+   <div class="header">
+    <h1 id="game-title">屋代カルタ探検</h1>
+    <p id="welcome-message">屋代の町を探検してカルタを集めよう！</p>
+   </div>
+   <div class="main-content">
+    <div class="map-stats-container">
+     <div class="stats-bar">
+      <div class="stat-item">
+       <div class="stat-value" id="collected-count">
+        0
+       </div>
+       <div class="stat-label">
+        収集済み
+       </div>
+      </div>
+      <div class="stat-item">
+       <div class="stat-value" id="total-count">
+        16
+       </div>
+       <div class="stat-label">
+        全カルタ
+       </div>
+      </div>
+      <div class="stat-item">
+       <div class="stat-value" id="completion-rate">
+        0%
+       </div>
+       <div class="stat-label">
+        達成率
+       </div>
+      </div>
+     </div>
+     <div id="map"></div>
+    </div>
+    <div class="karuta-list">
+     <div class="karuta-list-header">
+      <h3>屋代カルタ一覧</h3>
+     </div>
+     <div id="karuta-grid" class="karuta-grid"><!-- カルタ一覧がここに表示されます -->
+     </div>
+     <div class="badges-section">
+      <div class="badges-header">
+       <h3 class="badges-title"><span>🏆</span> バッジコレクション</h3>
+      </div>
+      <div id="badges-grid" class="badges-grid"><!-- バッジがここに表示されます -->
+      </div>
+     </div>
+    </div>
+   </div>
+   <div id="loading" class="loading" style="display: none;">
+    <div class="spinner"></div>
+    <div>
+     読み込み中...
+    </div>
+   </div>
+   <div id="toast" class="toast"></div><button id="mode-toggle" class="mode-toggle" onclick="toggleMode()"> GPSモード </button>
+   <div id="mode-indicator" class="mode-indicator">
+    GPS位置情報使用中
+   </div><!-- カルタ詳細モーダル -->
+   <div id="karuta-detail-modal" class="karuta-detail-modal">
+    <div class="karuta-detail-content">
+     <div class="karuta-detail-header"><button class="karuta-detail-close" onclick="closeKarutaDetail()">×</button>
+      <div id="detail-hiragana" class="karuta-detail-hiragana">
+       う
+      </div>
+      <div id="detail-title" class="karuta-detail-title">
+       打つ鐘に
+      </div>
+      <div id="detail-reading" class="karuta-detail-reading">
+       打つ鐘に　願いを込めた　音三郎
+      </div>
+     </div>
+     <div class="karuta-detail-body"><!-- 収集状況 -->
+      <div id="detail-status" class="karuta-detail-status not-collected">
+       <div style="font-size: 18px; font-weight: bold; margin-bottom: 8px;">
+        📍 未収集
+       </div>
+       <div>
+        このカルタはまだ収集されていません
+       </div><button id="detail-collect-btn" class="karuta-detail-collect-btn" onclick="collectKarutaFromDetail()"> カルタを収集する </button>
+      </div><!-- 場所の写真 -->
+      <div class="karuta-detail-section">
+       <div class="karuta-detail-section-title"><span class="karuta-detail-section-icon">📍</span> 場所の写真
+       </div>
+       <div id="location-image-container" class="karuta-detail-image-container">
+        <div class="karuta-detail-image-placeholder">
+         🏛️
+        </div>
+        <div class="karuta-detail-image-text">
+         場所の写真
+        </div>
+       </div>
+      </div><!-- 読み札・絵札セクション -->
+      <div class="karuta-detail-grid"><!-- 読み札の写真 -->
+       <div class="karuta-detail-section">
+        <div class="karuta-detail-section-title"><span class="karuta-detail-section-icon">📜</span> 読み札
+        </div>
+        <div id="reading-card-container" class="karuta-detail-card-container">
+         <div style="font-size: 32px; margin-bottom: 8px; opacity: 0.5;">
+          📝
+         </div>
+         <div style="font-size: 14px; font-weight: 500;">
+          読み札の写真
+         </div>
+        </div>
+       </div><!-- 絵札の写真 -->
+       <div class="karuta-detail-section">
+        <div class="karuta-detail-section-title"><span class="karuta-detail-section-icon">🎨</span> 絵札
+        </div>
+        <div id="picture-card-container" class="karuta-detail-card-container">
+         <div style="font-size: 32px; margin-bottom: 8px; opacity: 0.5;">
+          🖼️
+         </div>
+         <div style="font-size: 14px; font-weight: 500;">
+          絵札の写真
+         </div>
+        </div>
+       </div>
+      </div><!-- クイズセクション -->
+      <div id="quiz-container"><!-- クイズ内容はJavaScriptで動的に生成 -->
+      </div><!-- 場所のヒント -->
+      <div class="karuta-detail-section">
+       <div class="karuta-detail-section-title"><span class="karuta-detail-section-icon">💡</span> 場所のヒント
+       </div>
+       <div id="detail-hint" class="karuta-detail-hint"><!-- ヒント情報は後から追加予定 -->
+       </div>
+      </div>
+     </div>
+    </div>
+   </div>
+   <script>
+    const defaultConfig = {
+      game_title: '屋代カルタ探検',
+      welcome_message: '屋代の町を探検してカルタを集めよう！',
+      primary_color: '#ff6b6b',
+      secondary_color: '#4ecdc4',
+      background_color: '#f0f8ff',
+      text_color: '#333333',
+      card_background: '#fff9e6',
+      font_family: 'Hiragino Sans',
+      font_size: 16
+    };
+
+    let map;
+    let userMarker;
+    let collectedKaruta = [];
+    let karutaMarkers = [];
+    let isDemoMode = false;
+    let locationAvailable = false;
+    let earnedBadges = [];
+    let quizStats = {
+      totalAnswered: 0,
+      correctAnswers: 0,
+      consecutiveCorrect: 0,
+      maxConsecutiveCorrect: 0
+    };
+
+    // バッジシステムの定義
+    const badges = [
+      {
+        id: 'first_karuta',
+        name: '初心者',
+        description: '初めてのカルタ収集',
+        icon: '🌟',
+        condition: () => collectedKaruta.length >= 1
+      },
+      {
+        id: 'collector_5',
+        name: 'コレクター',
+        description: '5枚のカルタを収集',
+        icon: '📚',
+        condition: () => collectedKaruta.length >= 5
+      },
+      {
+        id: 'collector_10',
+        name: '探検家',
+        description: '10枚のカルタを収集',
+        icon: '🗺️',
+        condition: () => collectedKaruta.length >= 10
+      },
+      {
+        id: 'completionist',
+        name: 'マスター',
+        description: '全てのカルタを収集',
+        icon: '👑',
+        condition: () => collectedKaruta.length >= karutaSpots.length
+      },
+      {
+        id: 'quiz_master',
+        name: 'クイズ王',
+        description: 'クイズに5回正解',
+        icon: '🧠',
+        condition: () => quizStats.correctAnswers >= 5
+      },
+      {
+        id: 'streak_3',
+        name: '連続正解',
+        description: 'クイズ3連続正解',
+        icon: '🔥',
+        condition: () => quizStats.maxConsecutiveCorrect >= 3
+      },
+      {
+        id: 'streak_5',
+        name: '天才',
+        description: 'クイズ5連続正解',
+        icon: '⚡',
+        condition: () => quizStats.maxConsecutiveCorrect >= 5
+      },
+
+      {
+        id: 'school_explorer',
+        name: '学校探検家',
+        description: '屋代小関連カルタを3枚収集',
+        icon: '🏫',
+        condition: () => {
+          const schoolKaruta = ['so', 'tsu', 'ne', 'hi2', 'ya', 'yu', 'yo', 'ri'];
+          const schoolCollected = collectedKaruta.filter(k => 
+            schoolKaruta.includes(k.karuta_id)
+          );
+          return schoolCollected.length >= 3;
+        }
+      },
+      {
+        id: 'shrine_visitor',
+        name: '神社巡り',
+        description: '神社関連カルタを収集',
+        icon: '⛩️',
+        condition: () => {
+          const shrineKaruta = ['su', 'nu', 'mi', 'n'];
+          const shrineCollected = collectedKaruta.filter(k => 
+            shrineKaruta.includes(k.karuta_id)
+          );
+          return shrineCollected.length >= 2;
+        }
+      }
+    ];
+
+    // 屋代の実際の座標に基づくカルタスポット
+    const karutaSpots = [
+      { id: 'u', lat: 36.5385937, lng: 138.1286208, text: '打つ鐘に', reading: '打つ鐘に　願いを込めた　音三郎', subtitle: '（近藤音三郎）', hiragana: 'う', locationImage: 'https://lh3.googleusercontent.com/d/1uZH1fQilcfOOM20vPI52Bv_RV9WaYdEA', readingCardImage: 'https://lh3.googleusercontent.com/d/1mHzZ_AzImNLtqFSbRW8QZTYhAmrdQVLu', pictureCardImage: 'https://lh3.googleusercontent.com/d/1JCY1wfUOZeYjUM6kgQVCRrEvoaCMTFRG', hint: '一重山入り口' },
+      { id: 'o', lat: 36.5366660, lng: 138.1248171, text: '親の願い', reading: '親の願い　とどけと祈る　子育て延命地蔵', subtitle: '（子育延命地蔵）', hiragana: 'お', locationImage: 'https://lh3.googleusercontent.com/d/13GWlL_bjHIUWeBNEjzmAjG-mMS5BCpvp', readingCardImage: 'https://lh3.googleusercontent.com/d/1aSP390kvAK_UyL3Sjp-dF4OXXtHNpeeg', pictureCardImage: 'https://lh3.googleusercontent.com/d/1j3P-7gzbqa0aXezYq8XGE207Ga-Daw68', hint: '屋代小学校校庭裏' },
+      { id: 'ke', lat: 36.5349484, lng: 138.1262947, text: '健康と', reading: '健康と　郷土を守る　道祖神', subtitle: '（道祖神）', hiragana: 'け', locationImage: 'https://lh3.googleusercontent.com/d/1xj363TAlpbgBItUi99rSa1nEA9gANd_-', readingCardImage: 'https://lh3.googleusercontent.com/d/1c-C1te_X98laafPRXmX8T0p4ZTFCXv9C', pictureCardImage: 'https://lh3.googleusercontent.com/d/1-xp3X9PoIWhuO9LXEsj112YVeXKK83lZ', hint: '屋代南高校入口' },
+      { id: 'su', lat: 36.5354432, lng: 138.1250451, text: '須須岐水神社', reading: '須須岐水神社　田んぼを守る　水の神', subtitle: '（須須岐水神社）', hiragana: 'す', locationImage: 'https://lh3.googleusercontent.com/d/1Ly3F_nlSvbHB0iiJiDbxX3wJPw6kTnaL', readingCardImage: 'https://lh3.googleusercontent.com/d/1zAl0dHLTOZT3wo5rDiBvuVmGZGSHmFje', pictureCardImage: 'https://lh3.googleusercontent.com/d/1m4tPuvqCbr7rKYSXPztkPQ_BP89lV43k', hint: '通りのつきあたり。大きな鳥居は目印です。' },
+      { id: 'so', lat: 36.5354432, lng: 138.1250451, text: '疎開して', reading: '疎開して　屋代で学んだ　池袋の子ら', subtitle: '（学童疎開）', hiragana: 'そ', locationImage: 'https://lh3.googleusercontent.com/d/1whMVz48WuATwHevHCQVn8oqdQYkFsZDi', readingCardImage: 'https://lh3.googleusercontent.com/d/1cKNbqPIaM8jJncvOHt503LNQ5KLNGJaN', pictureCardImage: 'https://lh3.googleusercontent.com/d/1yFmClsEtnms4BL-jvLn9EXfD_NbRvuwB', hint: '屋代小内でゲット' },
+      { id: 'tsu', lat: 36.5364157, lng: 138.1237616, text: '月日越え', reading: '月日越え　人びとに語りつがれる　忠助道', subtitle: '（忠助道）', hiragana: 'つ', locationImage: 'https://lh3.googleusercontent.com/d/1iQKM9hvz2fjtKhGT-2tFuwzeQTZhjBN8', hint: 'バックネット裏' },
+      { id: 'nu', lat: 36.5405704, lng: 138.1290456, text: '塗り色あざやか', reading: '塗り色あざやか　稲荷の鳥居　豊作祈る町の人', subtitle: '（伏見稲荷大社）', hiragana: 'ぬ', locationImage: 'https://lh3.googleusercontent.com/d/1yNDczSJEvlbzuFkW7GKG8sMwMTvlvf6Y', hint: '赤色の鳥居が目印です。' },
+      { id: 'ne', lat: 36.5354432, lng: 138.1250451, text: '願いこめ', reading: '願いこめ　ふるさとうたう　屋代かるた', subtitle: '（屋代カルタ）', hiragana: 'ね', locationImage: 'https://lh3.googleusercontent.com/d/1HWL9NHplXPCbhNfp-9IkD1I4fGMZ5G2h', readingCardImage: 'https://lh3.googleusercontent.com/d/1YqPgsESpO0_dtMETXCVPeI1PkkybqPmH', pictureCardImage: 'https://lh3.googleusercontent.com/d/14llv9necLwKJ9DTFdTk-9BDbO7E7OsNF', hint: '屋代小内でゲット' },
+      { id: 'hi1', lat: 36.5377195, lng: 138.1265327, text: '一つ物', reading: '一つ物　行列通った　唐崎小路', subtitle: '（一つ物）', hiragana: 'ひ', locationImage: 'https://lh3.googleusercontent.com/d/1LOoPW2ZvrIVWf5saQVX2F-lJdUsRSZgE', readingCardImage: 'https://lh3.googleusercontent.com/d/1jBPnuxVuDmqLhhPtyeowJeFSFDeAKEY-', pictureCardImage: 'https://lh3.googleusercontent.com/d/1Qoc9Se0DX9bjBv_g4vM_G2h5GaVAYCxf', hint: '生蓮寺向かいの小路' },
+      { id: 'hi2', lat: 36.5363247, lng: 138.1240081, text: '百年も', reading: '百年も　子供見てきた　桜の木', subtitle: '（屋代小学校の桜）', hiragana: 'ひ', locationImage: 'https://lh3.googleusercontent.com/d/1NtT4IU7RipO5OrpbfzMKbxQbYATEEvcQ', readingCardImage: 'https://lh3.googleusercontent.com/d/1ZgPUDEtZN7f58UH2L3siCzzUsa2nOrIR', pictureCardImage: 'https://lh3.googleusercontent.com/d/1l4ADRqRn7BKLlsSGxHaBJVxybk8QoCgA', hint: '屋代小学校校庭' },
+      { id: 'mi', lat: 36.5389377, lng: 138.1267429, text: '宮前の枡形に', reading: '宮前の枡形に　おもかげ残す　北国街道', subtitle: '（北国街道）', hiragana: 'み', locationImage: 'https://lh3.googleusercontent.com/d/1a-XFPSsJDAj44ExN8bsbXBwdOsB8cDLe', readingCardImage: 'https://lh3.googleusercontent.com/d/1vgFmqNqNVJa_Qgs5yBYyky1XHiM4X_EL', pictureCardImage: 'https://lh3.googleusercontent.com/d/1z04VaNns1Qydr936TxWwOj_M4El2Rg-r', hint: '神社の前' },
+      { id: 'ya', lat: 36.5355313, lng: 138.1255849, text: '屋代旧本館は', reading: '屋代旧本館は　屋代の意気込み　洋風建築', subtitle: '（屋代小学校旧本館）', hiragana: 'や', locationImage: 'https://lh3.googleusercontent.com/d/1sj1eT5_o6MNvcFrw37OFco99UmkLNksa', readingCardImage: 'https://lh3.googleusercontent.com/d/16usZEStd1581_wl5YjCqL-cgm4jz1DTD', pictureCardImage: 'https://lh3.googleusercontent.com/d/19lxJIl_uYpiiuhExFRMsN0JTD6rmjBmx', hint: '屋代小の目の前。立派な建物' },
+      { id: 'yu', lat: 36.5354432, lng: 138.1250451, text: '雪ほたる', reading: '雪ほたる　校歌の作者は　浅井烈', subtitle: '（屋代小学校の校歌）', hiragana: 'ゆ', locationImage: 'https://lh3.googleusercontent.com/d/1TsOQ2xrEsHMWuyiuquz6hYI4I-XCLyTa', hint: '屋代小体育館' },
+      { id: 'yo', lat: 36.5355313, lng: 138.1255849, text: 'よく学びよく遊べ', reading: 'よく学びよく遊べ　それが屋代の　子供たち', subtitle: '（「よく学び　よく遊び」の記念碑）', hiragana: 'よ', locationImage: 'https://lh3.googleusercontent.com/d/1zJ2VmGXDpdgwKGLO8KflW2C1X2UKO23P', readingCardImage: 'https://lh3.googleusercontent.com/d/1iy01w7q-a1Gi99YwzY_g4LPppNelK0Vr', pictureCardImage: 'https://lh3.googleusercontent.com/d/1lTzRaGwlmEHxVWgWspZZ03oeG_NH2bsD', hint: '屋代小入口' },
+      { id: 'ri', lat: 36.5355012, lng: 138.1252077, text: '立派な校札', reading: '立派な校札　阿倍能成の筆により', subtitle: '（屋代小学校の校札）', hiragana: 'り', locationImage: 'https://lh3.googleusercontent.com/d/1kjU3TMWNt1f2SplFh8zvTj2ZutsYayLI', readingCardImage: 'https://lh3.googleusercontent.com/d/1R4Fc_stClsCGiOwfb6ysZRh5zWtPv5lH', pictureCardImage: 'https://lh3.googleusercontent.com/d/1OZmjKZkBd9J47hmvShttgzRxcVHDqzso', hint: '屋代小職員玄関' },
+      { id: 'n', lat: 36.5385649, lng: 138.1242806, text: '人びとの悩みを救う', reading: '人びとの悩みを救う　永代寺　北向観音', subtitle: '（永代寺北向観音）', hiragana: 'ん', locationImage: 'https://lh3.googleusercontent.com/d/1jG7PdGXOanbhWHqqMN-Sn8Buxao9v7TZ', readingCardImage: 'https://lh3.googleusercontent.com/d/1qINwiOVomBUtl9ES6zKri7L55Oc9p2xo', pictureCardImage: 'https://lh3.googleusercontent.com/d/1_iG6R2fgQG_tuHtbuI-KwqP4_RQlt3u4', hint: 'アートまちかど向かい' }
+    ];
+
+    const dataHandler = {
+      onDataChanged(data) {
+        collectedKaruta = data;
+        updateStats();
+        updateMarkers();
+        renderKarutaList();
+        checkAndUpdateBadges();
+      }
+    };
+
+    function checkAndUpdateBadges() {
+      const previousBadges = [...earnedBadges];
+      
+      badges.forEach(badge => {
+        const isEarned = badge.condition();
+        const wasEarned = earnedBadges.includes(badge.id);
+        
+        if (isEarned && !wasEarned) {
+          earnedBadges.push(badge.id);
+          showBadgeEarned(badge);
+        }
+      });
+      
+      renderBadges();
+    }
+
+    function showBadgeEarned(badge) {
+      showToast(`🏆 バッジ獲得: ${badge.name}！`);
+      
+      // バッジアニメーションを追加
+      setTimeout(() => {
+        const badgeElement = document.querySelector(`[data-badge-id="${badge.id}"]`);
+        if (badgeElement) {
+          badgeElement.classList.add('just-earned');
+          setTimeout(() => {
+            badgeElement.classList.remove('just-earned');
+          }, 1000);
+        }
+      }, 100);
+    }
+
+    function renderBadges() {
+      const badgesGrid = document.getElementById('badges-grid');
+      badgesGrid.innerHTML = '';
+
+      badges.forEach(badge => {
+        const isEarned = earnedBadges.includes(badge.id);
+        const progress = calculateBadgeProgress(badge);
+        
+        const badgeElement = document.createElement('div');
+        badgeElement.className = `badge-item ${isEarned ? 'earned' : ''}`;
+        badgeElement.setAttribute('data-badge-id', badge.id);
+        
+        badgeElement.innerHTML = `
+          <span class="badge-icon">${badge.icon}</span>
+          <div class="badge-name">${badge.name}</div>
+          <div class="badge-description">${badge.description}</div>
+          ${progress > 0 && progress < 100 ? `<div class="badge-progress" style="width: ${progress}%"></div>` : ''}
+        `;
+        
+        badgesGrid.appendChild(badgeElement);
+      });
+    }
+
+    function calculateBadgeProgress(badge) {
+      switch (badge.id) {
+        case 'first_karuta':
+          return collectedKaruta.length > 0 ? 100 : 0;
+        case 'collector_5':
+          return Math.min((collectedKaruta.length / 5) * 100, 100);
+        case 'collector_10':
+          return Math.min((collectedKaruta.length / 10) * 100, 100);
+        case 'completionist':
+          return Math.min((collectedKaruta.length / karutaSpots.length) * 100, 100);
+        case 'quiz_master':
+          return Math.min((quizStats.correctAnswers / 5) * 100, 100);
+        case 'streak_3':
+          return Math.min((quizStats.maxConsecutiveCorrect / 3) * 100, 100);
+        case 'streak_5':
+          return Math.min((quizStats.maxConsecutiveCorrect / 5) * 100, 100);
+
+        case 'school_explorer':
+          const schoolKaruta = ['so', 'tsu', 'ne', 'hi2', 'ya', 'yu', 'yo', 'ri'];
+          const schoolCollected = collectedKaruta.filter(k => 
+            schoolKaruta.includes(k.karuta_id)
+          );
+          return Math.min((schoolCollected.length / 3) * 100, 100);
+        case 'shrine_visitor':
+          const shrineKaruta = ['su', 'nu', 'mi', 'n'];
+          const shrineCollected = collectedKaruta.filter(k => 
+            shrineKaruta.includes(k.karuta_id)
+          );
+          return Math.min((shrineCollected.length / 2) * 100, 100);
+        default:
+          return 0;
+      }
+    }
+
+    async function initDataSdk() {
+      const result = await window.dataSdk.init(dataHandler);
+      if (!result.isOk) {
+        showToast('データの読み込みに失敗しました');
+      }
+    }
+
+    function initMap() {
+      // 屋代の実際のカルタスポット周辺を中心に地図を初期化
+      map = L.map('map').setView([36.5375, 138.1260], 16);
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors'
+      }).addTo(map);
+
+      // カルタスポットにマーカーを配置
+      karutaSpots.forEach(spot => {
+        const icon = L.divIcon({
+          className: 'karuta-marker',
+          html: `<div style="background: ${defaultConfig.primary_color}; color: white; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; border: 3px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.3); font-size: 18px;">${spot.hiragana}</div>`,
+          iconSize: [36, 36]
+        });
+
+        const marker = L.marker([spot.lat, spot.lng], { icon }).addTo(map);
+        
+        marker.on('click', () => {
+          showKarutaPopup(spot);
+        });
+
+        karutaMarkers.push({ marker, spot });
+      });
+
+      // 現在地の取得を開始
+      if (navigator.geolocation) {
+        navigator.geolocation.watchPosition(
+          updateUserPosition,
+          handleLocationError,
+          { enableHighAccuracy: true, maximumAge: 10000 }
+        );
+      } else {
+        showToast('位置情報が利用できません');
+      }
+    }
+
+    function updateUserPosition(position) {
+      const lat = position.coords.latitude;
+      const lng = position.coords.longitude;
+      locationAvailable = true;
+
+      if (!userMarker) {
+        const icon = L.divIcon({
+          className: 'user-marker-icon',
+          html: '<div class="user-marker"></div>',
+          iconSize: [20, 20]
+        });
+        userMarker = L.marker([lat, lng], { icon }).addTo(map);
+      } else {
+        userMarker.setLatLng([lat, lng]);
+      }
+
+      // GPSモードの場合のみ近くのカルタをチェック
+      if (!isDemoMode) {
+        checkNearbyKaruta(lat, lng);
+        // 距離表示を更新するためにカルタ一覧を再描画
+        renderKarutaList();
+      }
+    }
+
+    function handleLocationError(error) {
+      console.error('位置情報エラー:', error);
+      locationAvailable = false;
+      
+      // 自動的にデモモードに切り替え
+      if (!isDemoMode) {
+        isDemoMode = true;
+        updateModeDisplay();
+        showToast('位置情報が利用できないため、デモモードに切り替えました');
+      }
+    }
+
+    function checkNearbyKaruta(userLat, userLng) {
+      const COLLECTION_DISTANCE = 30; // 30メートル
+
+      karutaSpots.forEach(spot => {
+        const distance = calculateDistance(userLat, userLng, spot.lat, spot.lng);
+
+        if (distance <= COLLECTION_DISTANCE) {
+          const alreadyCollected = collectedKaruta.some(k => k.karuta_id === spot.id);
+          if (!alreadyCollected) {
+            highlightNearbyKaruta(spot.id);
+          }
+        }
+      });
+    }
+
+    // 2点間の距離をメートル単位で計算（ハーバーサイン公式）
+    function calculateDistance(lat1, lng1, lat2, lng2) {
+      const R = 6371000; // 地球の半径（メートル）
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLng = (lng2 - lng1) * Math.PI / 180;
+      const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLng/2) * Math.sin(dLng/2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+      return R * c; // 距離（メートル）
+    }
+
+    function highlightNearbyKaruta(karutaId) {
+      const markerData = karutaMarkers.find(m => m.spot.id === karutaId);
+      if (markerData) {
+        const icon = L.divIcon({
+          className: 'karuta-marker',
+          html: `<div style="background: ${defaultConfig.secondary_color}; color: white; width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; border: 3px solid white; box-shadow: 0 4px 12px rgba(0,0,0,0.4); animation: pulse 1s infinite; font-size: 20px;">${markerData.spot.hiragana}</div>`,
+          iconSize: [44, 44]
+        });
+        markerData.marker.setIcon(icon);
+      }
+    }
+
+    function showKarutaPopup(spot) {
+      const alreadyCollected = collectedKaruta.some(k => k.karuta_id === spot.id);
+      
+      const popupContent = `
+        <div class="karuta-popup">
+          <div class="karuta-card">
+            <div class="karuta-reading">${spot.reading}</div>
+            <div class="karuta-subtitle" style="margin-top: 8px; font-size: 12px; color: #999;">${spot.subtitle}</div>
+          </div>
+          ${alreadyCollected 
+            ? '<div style="color: #4ecdc4; font-weight: bold;">✓ 収集済み</div>' 
+            : '<button class="collect-btn" onclick="collectKaruta(\'' + spot.id + '\')">カルタを収集</button>'}
+        </div>
+      `;
+
+      L.popup()
+        .setLatLng([spot.lat, spot.lng])
+        .setContent(popupContent)
+        .openOn(map);
+    }
+
+    async function collectKaruta(karutaId) {
+      if (collectedKaruta.length >= 999) {
+        showToast('最大999枚まで収集できます');
+        return;
+      }
+
+      const spot = karutaSpots.find(s => s.id === karutaId);
+      if (!spot) return;
+
+      const alreadyCollected = collectedKaruta.some(k => k.karuta_id === karutaId);
+      if (alreadyCollected) {
+        showToast('すでに収集済みです');
+        return;
+      }
+
+      // デモモードの場合は距離チェックをスキップ
+      if (!isDemoMode) {
+        // GPSモードでの距離チェック
+        if (!userMarker) {
+          showToast('位置情報を取得中です。しばらくお待ちください');
+          return;
+        }
+
+        const userLatLng = userMarker.getLatLng();
+        const distance = calculateDistance(userLatLng.lat, userLatLng.lng, spot.lat, spot.lng);
+        
+        if (distance > 30) {
+          showToast(`カルタの場所から${Math.round(distance)}m離れています。30m以内に近づいてください`);
+          return;
+        }
+      }
+
+      showLoading(true);
+
+      const result = await window.dataSdk.create({
+        karuta_id: karutaId,
+        found_at: new Date().toISOString(),
+        latitude: spot.lat,
+        longitude: spot.lng
+      });
+
+      showLoading(false);
+
+      if (result.isOk) {
+        const modeText = isDemoMode ? '（デモモード）' : '';
+        showToast(`カルタを収集しました！🎉 ${modeText}`);
+        map.closePopup();
+        return true;
+      } else {
+        showToast('収集に失敗しました');
+        return false;
+      }
+    }
+
+    function updateStats() {
+      const collected = collectedKaruta.length;
+      const total = karutaSpots.length;
+      const rate = total > 0 ? Math.round((collected / total) * 100) : 0;
+
+      document.getElementById('collected-count').textContent = collected;
+      document.getElementById('total-count').textContent = total;
+      document.getElementById('completion-rate').textContent = rate + '%';
+    }
+
+    function renderKarutaList() {
+      const grid = document.getElementById('karuta-grid');
+      grid.innerHTML = '';
+
+      karutaSpots.forEach(spot => {
+        const isCollected = collectedKaruta.some(k => k.karuta_id === spot.id);
+        
+        // 現在地からの距離を計算
+        let distanceText = '';
+        if (!isDemoMode && userMarker) {
+          const userLatLng = userMarker.getLatLng();
+          const distance = calculateDistance(userLatLng.lat, userLatLng.lng, spot.lat, spot.lng);
+          if (distance < 1000) {
+            distanceText = `<div class="distance-info">📍 ${Math.round(distance)}m</div>`;
+          } else {
+            distanceText = `<div class="distance-info">📍 ${(distance / 1000).toFixed(1)}km</div>`;
+          }
+        }
+        
+        const karutaItem = document.createElement('div');
+        karutaItem.className = `karuta-item ${isCollected ? 'collected' : ''}`;
+        karutaItem.onclick = () => {
+          showKarutaDetail(spot);
+        };
+
+        const imageHtml = spot.locationImage 
+          ? `<div class="karuta-item-image-container">
+               <img src="${spot.locationImage}" alt="${spot.text}の場所" class="karuta-item-image" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+               <div class="karuta-item-image-placeholder" style="display: none;">🏛️</div>
+               ${distanceText}
+             </div>`
+          : `<div class="karuta-item-image-container">
+               <div class="karuta-item-image-placeholder">🏛️</div>
+               ${distanceText}
+             </div>`;
+
+        karutaItem.innerHTML = `
+          <div class="karuta-item-content">
+            <div class="karuta-hiragana">${spot.hiragana}</div>
+            <div class="karuta-reading">${spot.reading}</div>
+            <div class="karuta-subtitle">${spot.subtitle}</div>
+          </div>
+          ${imageHtml}
+        `;
+
+        grid.appendChild(karutaItem);
+      });
+    }
+
+    function updateMarkers() {
+      karutaMarkers.forEach(({ marker, spot }) => {
+        const isCollected = collectedKaruta.some(k => k.karuta_id === spot.id);
+        const color = isCollected ? '#ccc' : defaultConfig.primary_color;
+        const display = isCollected ? '✓' : spot.hiragana;
+        const fontSize = isCollected ? '16px' : '18px';
+        
+        const icon = L.divIcon({
+          className: 'karuta-marker',
+          html: `<div style="background: ${color}; color: white; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; border: 3px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.3); font-size: ${fontSize};">${display}</div>`,
+          iconSize: [36, 36]
+        });
+        marker.setIcon(icon);
+      });
+    }
+
+    function showLoading(show) {
+      document.getElementById('loading').style.display = show ? 'block' : 'none';
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.add('show');
+      setTimeout(() => {
+        toast.classList.remove('show');
+      }, 3000);
+    }
+
+    function toggleMode() {
+      if (!locationAvailable && !isDemoMode) {
+        showToast('位置情報が利用できないため、デモモードのみ使用可能です');
+        return;
+      }
+
+      isDemoMode = !isDemoMode;
+      updateModeDisplay();
+      
+      // モード切り替え時にカルタ一覧を再描画（距離表示の更新）
+      renderKarutaList();
+      
+      if (isDemoMode) {
+        showToast('デモモードに切り替えました。距離に関係なくカルタを収集できます');
+      } else {
+        showToast('GPSモードに切り替えました。30m以内に近づいてカルタを収集してください');
+      }
+    }
+
+    function updateModeDisplay() {
+      const toggleBtn = document.getElementById('mode-toggle');
+      const indicator = document.getElementById('mode-indicator');
+
+      if (isDemoMode) {
+        toggleBtn.textContent = 'デモモード';
+        toggleBtn.classList.add('demo');
+        indicator.textContent = 'デモモード（距離制限なし）';
+        indicator.classList.add('demo');
+      } else {
+        toggleBtn.textContent = 'GPSモード';
+        toggleBtn.classList.remove('demo');
+        indicator.textContent = 'GPS位置情報使用中';
+        indicator.classList.remove('demo');
+      }
+    }
+
+    let currentDetailKaruta = null;
+    let currentQuizState = {
+      selectedAnswer: null,
+      isAnswered: false,
+      isCorrect: false
+    };
+
+    // クイズデータ
+    const quizData = {
+      'u': { 
+        question: '近藤音三郎氏は、どんな役職を歴任された方でしょう？', 
+        options: ['更埴市教育長', '更埴市長', '学校長', 'ＰＴＡ会長'], 
+        correct: 0, 
+        explanation: '近藤音三郎氏は、更埴市発足により更埴市教育長に就任されました。森将軍塚古墳の発掘調査にも尽力され、国史跡の指定を受けました。長年、教育長や文化材保護などに従事された方です。' 
+      },
+      'o': { 
+        question: '子どもの健やかな成長を願って奉納しているものはなんでしょう？', 
+        options: ['おむつ', 'おもちゃ', '絵本', 'よだれかけ'], 
+        correct: 3, 
+        explanation: '武田信玄が川中島合戦の武田勢の戦死者3200余名のうち数百体を手厚く葬ったあとこのお地蔵さんが建立されたと伝えられています♪今は子どもの健やかな成長を願ってよだれかけを奉納しています♬' 
+      },
+      'ke': { 
+        question: 'この道祖神の別名は？', 
+        options: ['塞の神', '屋代の神', '要の神', '一重の神'], 
+        correct: 0, 
+        explanation: '村の安全を守るために邪霊悪魂の入村をさえぎっているのが道祖神です。塞（さい）の神ともいいます。この道祖神は、北国街道の南の入り口に座して屋代の守り神でありました。' 
+      },
+      'su': { 
+        question: '毎年７月に須々木水神社で行われる祭りはどれ？', 
+        options: ['屋代祭り', '茅の輪祭り', '千曲夏祭り', 'お船祭り'], 
+        correct: 1, 
+        explanation: '「茅の輪祭り」は暦が替わる禊の行事として古くから伝えられ、「知恵の輪」と呼んで、子供がくぐると丈夫で頭が良くなるとも言われ、今も毎年大勢の子供達が輪くぐりを楽しんでいます。' 
+      },
+      'so': { 
+        question: '疎開によりひと組が何人のクラスになったでしょう？', 
+        options: ['20～30人', '40～50人', '60～70人', '80～90人'], 
+        correct: 2, 
+        explanation: '戦争により東京で空襲が起きたころ、空襲の少ない田舎の学校へ都会の子どもたちが疎開しました。池袋の学校が疎開したことで、ひと組が60人、70人にもなり授業など大変でした。' 
+      },
+      'tsu': { 
+        question: '忠助道の名残が残る通りの名前は次のどれでしょう。', 
+        options: ['百年通り', '千年通り', '万年通り', '忠助通り'], 
+        correct: 2, 
+        explanation: '石川忠助さんは、凶作の際の多額の寄附や、水害を防ぐ堤防の建設など、私財をなげうって地域のために尽くしました。その徳を偲び大正１２年にその名をつけた道路を作り、記念碑を建てられました。' 
+      },
+      'nu': { 
+        question: '伏見稲荷大社は何の神さまをまつっている神社でしょう。', 
+        options: ['学問の神様', '農業や商売の神様', '山の神様', '交通の神様'], 
+        correct: 1, 
+        explanation: '伏見稲荷大社の「おいなりさん」は五穀豊穣（お米などの実り）を願う神様です。' 
+      },
+      'ne': { 
+        question: '屋代のことがすべてわかると評判の「屋代ふるさとかるた」��開校何年記念に作られたものでしょうか？', 
+        options: ['100年', '120年', '130年', '150年'], 
+        correct: 1, 
+        explanation: '屋代小学校開校百二十周年（平成五年）記念にと当時の六年生が二年がかりで作り上げたのが『屋代ふるさとカルタ』である。ふるさと屋代を知る学習を展開する上で貴重な資料として，現在も活用されている。カルタを超えた地域学習素材として本校の大事な宝物になっている。' 
+      },
+      'hi1': { 
+        question: '「一つ物」とは何でしょう？', 
+        options: ['稚児行列', '屋代町の宝物', '神輿', '武者行列'], 
+        correct: 3, 
+        explanation: '5月3日の須須岐水神社春季例大祭では宮前通りが歩行者天国になり「一つ物」という領主代の武者行列がありました。「春はおいでよ屋代のまつり　よそじゃ見られぬ一つ物」と屋代音頭にも歌われています。' 
+      },
+      'hi2': { 
+        question: '屋代小学校の校歌で「桜」という歌詞は何番で出てくるでしょうか？', 
+        options: ['1番', '2番', '3番', '桜は出てこない'], 
+        correct: 2, 
+        explanation: '三番で『庭の桜の花もみじ』と歌われる，正門からの桜や校庭の桜は，地域の方々と共に育んできたものであり，春になるとみごとな風景となる。' 
+      },
+      'mi': { 
+        question: 'ここでいうお宮とはどこのことでしょう？', 
+        options: ['須須岐水神社', '屋代神社', '武水別神社', '善光寺'], 
+        correct: 0, 
+        explanation: '社伝では白鳳2年（673年）に創建され、当初は式内社の「祝（ほうり）神社」と称したが、貞観年間に千曲川の洪水を受けて、埴科郡大領の金刺舎人正長が、比叡山日吉大社より山王権現を勧請して相殿に合祀した。' 
+      },
+      'ya': { 
+        question: '旧本館が建築されたのは、いつの時代でしょう？', 
+        options: ['江戸時代', '明治時代', '大正時代', '昭和時代'], 
+        correct: 1, 
+        explanation: '旧本館は明治21年7月22日開校式が行われ、当時としては珍しい洋風建築で、見学者が大勢来ました。三角破風はギリシャ神殿の形を表しています。（当時の信濃毎日新聞で紹介）' 
+      },
+      'yu': { 
+        question: '郡内で浅井烈作詞の校歌の学校はいくつ？', 
+        options: ['１校', '２校', '３校', '４校'], 
+        correct: 2, 
+        explanation: '屋代小学校校歌は、県歌「信濃の国」で有名な浅井烈が作詞をしています。郡内では、ほかに、村上小学校、更級小学校の校歌も浅井烈の作詞です。' 
+      },
+      'yo': { 
+        question: '「学び」と記載されているところは次のどこでしょう？', 
+        options: ['学校教育目標', '全校研究テーマ', '児童会歌', '校歌'], 
+        correct: 3, 
+        explanation: '屋代の子どもたちが誰とも元気に遊び学問をし、立派な人間になってほしいという願いが石碑に込められています。特に校歌では「学び」の歌詞が2回（1番と3番）歌われています。' 
+      },
+      'ri': { 
+        question: '校札が書かれたのはいつでしょう？', 
+        options: ['明治', '大正', '昭和', '平成'], 
+        correct: 2, 
+        explanation: '屋代小学校は明治6年創立だが、校名が何度もかわり、屋代小学校となったのは昭和22年です。安倍能成が文部大臣だったのは昭和21年でした。' 
+      },
+      'n': { 
+        question: '永代寺の長い歴史はいつから？', 
+        options: ['奈良時代', '平安時代', '鎌倉時代', '室町時代'], 
+        correct: 2, 
+        explanation: '永代寺は鎌倉時代末から屋代の人々の救いとなっていました。永代寺の観音様は右足を一歩前に出している姿をしています。「苦しんでいる人へいつでも出かけよう」という心の表れと考えられています。' 
+      }
+    };
+
+    function showKarutaDetail(spot) {
+      currentDetailKaruta = spot;
+      const isCollected = collectedKaruta.some(k => k.karuta_id === spot.id);
+
+      // ヘッダー情報を更新
+      document.getElementById('detail-hiragana').textContent = spot.hiragana;
+      document.getElementById('detail-title').textContent = spot.reading;
+      document.getElementById('detail-reading').textContent = spot.subtitle;
+
+      // 収集状況を更新
+      const statusElement = document.getElementById('detail-status');
+      const collectBtn = document.getElementById('detail-collect-btn');
+      
+      if (isCollected) {
+        statusElement.className = 'karuta-detail-status collected';
+        statusElement.innerHTML = `
+          <div style="font-size: 18px; font-weight: bold; margin-bottom: 8px;">✅ 収集済み</div>
+          <div>このカルタは収集済みです！</div>
+        `;
+      } else {
+        statusElement.className = 'karuta-detail-status not-collected';
+        statusElement.innerHTML = `
+          <div style="font-size: 18px; font-weight: bold; margin-bottom: 8px;">📍 未収集</div>
+          <div>このカルタはまだ収集されていません</div>
+          <button id="detail-collect-btn" class="karuta-detail-collect-btn" onclick="collectKarutaFromDetail()">
+            カルタを収集する
+          </button>
+        `;
+      }
+
+      // 場所の写真を更新
+      const locationImageContainer = document.getElementById('location-image-container');
+      if (spot.locationImage) {
+        locationImageContainer.className = 'karuta-detail-image-container has-image';
+        locationImageContainer.innerHTML = `
+          <img src="${spot.locationImage}" alt="${spot.text}の場所" class="karuta-detail-image" 
+               onerror="this.style.display='none'; this.parentElement.innerHTML='<div class=\\'karuta-detail-image-placeholder\\'>🏛️</div><div class=\\'karuta-detail-image-text\\'>画像を読み込めませんでした</div>'; this.parentElement.className='karuta-detail-image-container';">
+        `;
+      } else {
+        locationImageContainer.className = 'karuta-detail-image-container';
+        locationImageContainer.innerHTML = `
+          <div class="karuta-detail-image-placeholder">🏛️</div>
+          <div class="karuta-detail-image-text">場所の写真</div>
+        `;
+      }
+
+      // 読み札の写真を更新
+      const readingCardContainer = document.getElementById('reading-card-container');
+      if (spot.readingCardImage) {
+        readingCardContainer.className = 'karuta-detail-card-container has-image';
+        readingCardContainer.innerHTML = `
+          <img src="${spot.readingCardImage}" alt="${spot.text}の読み札" style="width: 100%; height: 100%; object-fit: cover; border-radius: 4px;" 
+               onerror="this.style.display='none'; this.parentElement.innerHTML='<div style=\\'font-size: 32px; margin-bottom: 8px; opacity: 0.5;\\'>📝</div><div style=\\'font-size: 14px; font-weight: 500;\\'>画像を読み込めませんでした</div>'; this.parentElement.className='karuta-detail-card-container';">
+        `;
+      } else {
+        readingCardContainer.className = 'karuta-detail-card-container';
+        readingCardContainer.innerHTML = `
+          <div style="font-size: 32px; margin-bottom: 8px; opacity: 0.5;">📝</div>
+          <div style="font-size: 14px; font-weight: 500;">読み札の写真</div>
+        `;
+      }
+
+      // 絵札の写真を更新
+      const pictureCardContainer = document.getElementById('picture-card-container');
+      if (spot.pictureCardImage) {
+        pictureCardContainer.className = 'karuta-detail-card-container has-image';
+        pictureCardContainer.innerHTML = `
+          <img src="${spot.pictureCardImage}" alt="${spot.text}の絵札" style="width: 100%; height: 100%; object-fit: cover; border-radius: 4px;" 
+               onerror="this.style.display='none'; this.parentElement.innerHTML='<div style=\\'font-size: 32px; margin-bottom: 8px; opacity: 0.5;\\'>🖼️</div><div style=\\'font-size: 14px; font-weight: 500;\\'>画像を読み込めませんでした</div>'; this.parentElement.className='karuta-detail-card-container';">
+        `;
+      } else {
+        pictureCardContainer.className = 'karuta-detail-card-container';
+        pictureCardContainer.innerHTML = `
+          <div style="font-size: 32px; margin-bottom: 8px; opacity: 0.5;">🖼️</div>
+          <div style="font-size: 14px; font-weight: 500;">絵札の写真</div>
+        `;
+      }
+
+      // ヒント情報を表示
+      const hintElement = document.getElementById('detail-hint');
+      if (spot.hint) {
+        hintElement.innerHTML = `
+          <div style="font-size: 16px; line-height: 1.6; color: #333;">
+            ${spot.hint}
+          </div>
+        `;
+      } else {
+        hintElement.innerHTML = `
+          <div style="font-size: 16px; line-height: 1.6; color: #666; font-style: italic;">
+            ヒント情報は準備中です
+          </div>
+        `;
+      }
+
+      // クイズセクションを更新
+      updateQuizSection(spot, isCollected);
+
+      // モーダルを表示
+      document.getElementById('karuta-detail-modal').classList.add('show');
+    }
+
+    function updateQuizSection(spot, isCollected) {
+      const quizContainer = document.getElementById('quiz-container');
+      const hasQuiz = quizData[spot.id];
+      
+      // クイズ状態をリセット
+      currentQuizState = {
+        selectedAnswer: null,
+        isAnswered: false,
+        isCorrect: false
+      };
+
+      if (!hasQuiz) {
+        // クイズデータがない場合は何も表示しない
+        quizContainer.innerHTML = '';
+        return;
+      }
+
+      const quiz = quizData[spot.id];
+      let quizContent = '';
+
+      // GPSモードでの距離チェック
+      let canAccessQuiz = false;
+      if (isDemoMode) {
+        // デモモードでは収集済みの場合のみクイズにアクセス可能
+        canAccessQuiz = isCollected;
+      } else {
+        // GPSモードでは30m以内にいる場合にクイズにアクセス可能
+        if (userMarker) {
+          const userLatLng = userMarker.getLatLng();
+          const distance = calculateDistance(userLatLng.lat, userLatLng.lng, spot.lat, spot.lng);
+          canAccessQuiz = distance <= 30;
+        }
+      }
+
+      if (!canAccessQuiz) {
+        // クイズにアクセスできない場合
+        const lockMessage = isDemoMode 
+          ? 'カルタを収集するとクイズに挑戦できます'
+          : '30m以内に近づくとクイズに挑戦できます';
+        
+        quizContent = `
+          <div class="quiz-locked">
+            <div class="quiz-locked-icon">🔒</div>
+            <div class="quiz-locked-text">クイズはロック中です</div>
+            <div class="quiz-locked-description">${lockMessage}</div>
+          </div>
+        `;
+      } else {
+        // クイズにアクセス可能な場合
+        quizContent = `
+          <div class="quiz-section">
+            <div class="quiz-header">
+              <div class="quiz-title">
+                <span>🧩</span>
+                クイズに挑戦！
+              </div>
+              <div class="quiz-description">
+                このカルタに関するクイズです。正解を選んでください。
+              </div>
+            </div>
+            
+            <div class="quiz-question">
+              <div class="quiz-question-text">${quiz.question}</div>
+              <div class="quiz-options">
+                ${quiz.options.map((option, index) => `
+                  <div class="quiz-option" onclick="selectQuizOption(${index})" data-index="${index}">
+                    ${option}
+                  </div>
+                `).join('')}
+              </div>
+              <button class="quiz-submit-btn" onclick="submitQuizAnswer()" disabled>
+                答えを確認する
+              </button>
+            </div>
+            
+            <div id="quiz-result" style="display: none;"></div>
+          </div>
+        `;
+      }
+
+      quizContainer.innerHTML = quizContent;
+    }
+
+    function selectQuizOption(index) {
+      if (currentQuizState.isAnswered) return;
+
+      // 既存の選択を解除
+      document.querySelectorAll('.quiz-option').forEach(option => {
+        option.classList.remove('selected');
+      });
+
+      // 新しい選択を設定
+      const selectedOption = document.querySelector(`[data-index="${index}"]`);
+      selectedOption.classList.add('selected');
+      
+      currentQuizState.selectedAnswer = index;
+      
+      // 送信ボタンを有効化
+      document.querySelector('.quiz-submit-btn').disabled = false;
+    }
+
+    function submitQuizAnswer() {
+      if (currentQuizState.selectedAnswer === null || currentQuizState.isAnswered) return;
+
+      const quiz = quizData[currentDetailKaruta.id];
+      const isCorrect = currentQuizState.selectedAnswer === quiz.correct;
+      currentQuizState.isAnswered = true;
+      currentQuizState.isCorrect = isCorrect;
+
+      // クイズ統計を更新
+      quizStats.totalAnswered++;
+      if (isCorrect) {
+        quizStats.correctAnswers++;
+        quizStats.consecutiveCorrect++;
+        quizStats.maxConsecutiveCorrect = Math.max(
+          quizStats.maxConsecutiveCorrect, 
+          quizStats.consecutiveCorrect
+        );
+      } else {
+        quizStats.consecutiveCorrect = 0;
+      }
+
+      // 選択肢の色を更新
+      document.querySelectorAll('.quiz-option').forEach((option, index) => {
+        option.style.cursor = 'default';
+        if (index === quiz.correct) {
+          option.classList.add('correct');
+        } else if (index === currentQuizState.selectedAnswer && !isCorrect) {
+          option.classList.add('incorrect');
+        }
+      });
+
+      // 送信ボタンを無効化
+      document.querySelector('.quiz-submit-btn').disabled = true;
+
+      // 結果を表示
+      const resultContainer = document.getElementById('quiz-result');
+      const resultClass = isCorrect ? 'correct' : 'incorrect';
+      const resultIcon = isCorrect ? '🎉' : '😅';
+      const resultText = isCorrect ? '正解です！' : '不正解です';
+
+      resultContainer.innerHTML = `
+        <div class="quiz-result ${resultClass}">
+          <div class="quiz-result-icon">${resultIcon}</div>
+          <div class="quiz-result-text">${resultText}</div>
+          <div class="quiz-result-explanation">${quiz.explanation}</div>
+        </div>
+      `;
+      resultContainer.style.display = 'block';
+
+      // 正解の場合はトーストメッセージを表示
+      if (isCorrect) {
+        showToast('クイズ正解！🎉');
+      }
+
+      // バッジチェック
+      checkAndUpdateBadges();
+    }
+
+    function closeKarutaDetail() {
+      document.getElementById('karuta-detail-modal').classList.remove('show');
+      currentDetailKaruta = null;
+    }
+
+    async function collectKarutaFromDetail() {
+      if (!currentDetailKaruta) return;
+      
+      const success = await collectKaruta(currentDetailKaruta.id);
+      if (success) {
+        // 詳細画面の収集状況を更新
+        const statusElement = document.getElementById('detail-status');
+        statusElement.className = 'karuta-detail-status collected';
+        statusElement.innerHTML = `
+          <div style="font-size: 18px; font-weight: bold; margin-bottom: 8px;">✅ 収集済み</div>
+          <div>このカルタは収集済みです！</div>
+        `;
+        
+        // クイズセクションも更新（デモモードの場合、収集後にクイズが解放される）
+        if (currentDetailKaruta) {
+          updateQuizSection(currentDetailKaruta, true);
+        }
+      }
+    }
+
+    // ヒント機能は後から追加予定
+
+    // モーダルの背景クリックで閉じる
+    document.addEventListener('click', (e) => {
+      if (e.target.id === 'karuta-detail-modal') {
+        closeKarutaDetail();
+      }
+    });
+
+    async function onConfigChange(config) {
+      document.getElementById('game-title').textContent = config.game_title || defaultConfig.game_title;
+      document.getElementById('welcome-message').textContent = config.welcome_message || defaultConfig.welcome_message;
+
+      const customFont = config.font_family || defaultConfig.font_family;
+      const baseFontStack = 'Hiragino Sans, Hiragino Kaku Gothic ProN, Noto Sans JP, sans-serif';
+      document.body.style.fontFamily = `${customFont}, ${baseFontStack}`;
+
+      const baseSize = config.font_size || defaultConfig.font_size;
+      document.getElementById('game-title').style.fontSize = `${baseSize * 1.5}px`;
+      document.getElementById('welcome-message').style.fontSize = `${baseSize * 0.875}px`;
+      document.querySelectorAll('.stat-value').forEach(el => el.style.fontSize = `${baseSize * 1.5}px`);
+      document.querySelectorAll('.stat-label').forEach(el => el.style.fontSize = `${baseSize * 0.75}px`);
+
+      const primaryColor = config.primary_color || defaultConfig.primary_color;
+      const secondaryColor = config.secondary_color || defaultConfig.secondary_color;
+      const backgroundColor = config.background_color || defaultConfig.background_color;
+      const textColor = config.text_color || defaultConfig.text_color;
+      const cardBackground = config.card_background || defaultConfig.card_background;
+
+      document.querySelector('.header').style.background = primaryColor;
+      document.body.style.background = backgroundColor;
+      document.body.style.color = textColor;
+      document.querySelectorAll('.stat-value').forEach(el => el.style.color = primaryColor);
+      document.querySelectorAll('.collect-btn').forEach(el => {
+        el.style.background = secondaryColor;
+      });
+      document.querySelectorAll('.karuta-card').forEach(el => {
+        el.style.background = cardBackground;
+        el.style.borderColor = primaryColor;
+      });
+
+      if (map) {
+        updateMarkers();
+      }
+    }
+
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange,
+        mapToCapabilities: (config) => ({
+          recolorables: [
+            {
+              get: () => config.background_color || defaultConfig.background_color,
+              set: (value) => {
+                config.background_color = value;
+                window.elementSdk.setConfig({ background_color: value });
+              }
+            },
+            {
+              get: () => config.card_background || defaultConfig.card_background,
+              set: (value) => {
+                config.card_background = value;
+                window.elementSdk.setConfig({ card_background: value });
+              }
+            },
+            {
+              get: () => config.text_color || defaultConfig.text_color,
+              set: (value) => {
+                config.text_color = value;
+                window.elementSdk.setConfig({ text_color: value });
+              }
+            },
+            {
+              get: () => config.primary_color || defaultConfig.primary_color,
+              set: (value) => {
+                config.primary_color = value;
+                window.elementSdk.setConfig({ primary_color: value });
+              }
+            },
+            {
+              get: () => config.secondary_color || defaultConfig.secondary_color,
+              set: (value) => {
+                config.secondary_color = value;
+                window.elementSdk.setConfig({ secondary_color: value });
+              }
+            }
+          ],
+          borderables: [],
+          fontEditable: {
+            get: () => config.font_family || defaultConfig.font_family,
+            set: (value) => {
+              config.font_family = value;
+              window.elementSdk.setConfig({ font_family: value });
+            }
+          },
+          fontSizeable: {
+            get: () => config.font_size || defaultConfig.font_size,
+            set: (value) => {
+              config.font_size = value;
+              window.elementSdk.setConfig({ font_size: value });
+            }
+          }
+        }),
+        mapToEditPanelValues: (config) => new Map([
+          ['game_title', config.game_title || defaultConfig.game_title],
+          ['welcome_message', config.welcome_message || defaultConfig.welcome_message]
+        ])
+      });
+    }
+
+    // 初期化
+    initMap();
+    initDataSdk();
+    renderKarutaList();
+    renderBadges();
+    updateModeDisplay();
+  </script>
+  </div>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'99bea42ac6e0d50b',t:'MTc2MjcwNTI2Ni4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
